@@ -11,20 +11,38 @@ interface AlertsTableProps {
 }
 
 const AlertsTable: React.FC<AlertsTableProps> = ({ alerts, onAcknowledge, className }) => {
-  const formatTime = (date: Date) => {
-    return new Intl.DateTimeFormat('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    }).format(date);
+  const formatTime = (timestamp: Date | string | number) => {
+    try {
+      const date = timestamp instanceof Date ? timestamp : new Date(timestamp);
+      if (Number.isNaN(date.getTime())) {
+        return 'Invalid time';
+      }
+      return new Intl.DateTimeFormat('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      }).format(date);
+    } catch (error) {
+      console.warn('Error formatting time:', error, timestamp);
+      return 'Invalid time';
+    }
   };
 
-  const formatDate = (date: Date) => {
-    return new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      day: 'numeric',
-    }).format(date);
+  const formatDate = (timestamp: Date | string | number) => {
+    try {
+      const date = timestamp instanceof Date ? timestamp : new Date(timestamp);
+      if (Number.isNaN(date.getTime())) {
+        return 'Invalid date';
+      }
+      return new Intl.DateTimeFormat('en-US', {
+        month: 'short',
+        day: 'numeric',
+      }).format(date);
+    } catch (error) {
+      console.warn('Error formatting date:', error, timestamp);
+      return 'Invalid date';
+    }
   };
 
   return (

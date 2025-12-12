@@ -68,9 +68,10 @@ const SendDestinationForm: React.FC<SendDestinationFormProps> = ({ className }) 
   };
 
   const presetLocations = [
-    { name: 'Paris Center', lat: 48.8566, lng: 2.3522 },
-    { name: 'Eiffel Tower', lat: 48.8584, lng: 2.2945 },
-    { name: 'Arc de Triomphe', lat: 48.8738, lng: 2.2950 },
+    { name: 'Tunis Center', lat: 36.8065, lng: 10.1815 },
+    { name: 'Carthage', lat: 36.8531, lng: 10.3231 },
+    { name: 'Sousse', lat: 35.8256, lng: 10.6411 },
+    { name: 'Sfax', lat: 34.7406, lng: 10.7603 },
   ];
 
   return (

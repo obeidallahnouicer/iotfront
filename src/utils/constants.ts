@@ -1,7 +1,7 @@
 export const SPEED_LIMIT_DEFAULT = 120; // km/h
 
 export const MAP_CONFIG = {
-  defaultCenter: { lat: 48.8566, lng: 2.3522 }, // Paris
+  defaultCenter: { lat: 36.8065, lng: 10.1815 }, // Tunis, Tunisia
   defaultZoom: 12,
   style: 'mapbox://styles/mapbox/dark-v11',
 };

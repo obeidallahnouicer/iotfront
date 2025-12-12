@@ -6,8 +6,9 @@ import AlertsTable from '@/components/AlertsTable';
 import SendDestinationForm from '@/components/SendDestinationForm';
 import SpeedLimitControl from '@/components/SpeedLimitControl';
 import StatsCard from '@/components/StatsCard';
-import { fetchCurrentLocation, fetchSpeedAlerts, acknowledgeAlert } from '@/services/api';
+import { fetchSpeedAlerts, acknowledgeAlert } from '@/services/api';
 import { LocationData, SpeedAlert } from '@/services/mockData';
+import ws from '@/services/ws';
 import { REFRESH_INTERVALS } from '@/utils/constants';
 
 const DashboardPage: React.FC = () => {
@@ -15,20 +16,69 @@ const DashboardPage: React.FC = () => {
   const [location, setLocation] = useState<LocationData | null>(null);
   const [alerts, setAlerts] = useState<SpeedAlert[]>([]);
   const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
+  const [isConnected, setIsConnected] = useState(false);
+  const [mobileConnected, setMobileConnected] = useState(false);
 
-  // Fetch location data
+  // Track WebSocket connection status
   useEffect(() => {
-    const fetchLocation = async () => {
-      const response = await fetchCurrentLocation();
-      if (response.success && response.data) {
-        setLocation(response.data);
-        setLastUpdate(new Date());
-      }
-    };
+    const unsubStatus = ws.onStatusChange((connected) => {
+      setIsConnected(connected);
+      console.log('WebSocket status:', connected ? 'Connected ✓' : 'Disconnected ✗');
+    });
+    
+    return unsubStatus;
+  }, []);
+  
+  // Track mobile device connection status
+  useEffect(() => {
+    const unsub = ws.on('mobileStatus', (env) => {
+      const payload = env.payload as { connected: boolean };
+      setMobileConnected(payload.connected);
+      console.log('📱 Mobile status:', payload.connected ? 'Connected ✓' : 'Disconnected ✗');
+    });
+    
+    return unsub;
+  }, []);
 
-    fetchLocation();
-    const interval = setInterval(fetchLocation, REFRESH_INTERVALS.location);
-    return () => clearInterval(interval);
+  // Fetch location data - ONLY VIA WEBSOCKET (no polling)
+  useEffect(() => {
+    console.log('🚀 Dashboard mounted - waiting for live location data...');
+    
+    // Subscribe to live location updates via WebSocket
+    const unsub = ws.on('location', (env) => {
+      try {
+        const p = env.payload;
+        console.log('📍 Location update received:', p);
+        
+        // Check if mobile is connected (location data means mobile is sending)
+        const envObj = env as Record<string, unknown>;
+        if (envObj.mobileConnected === true) {
+          setMobileConnected(true);
+        }
+        
+        if (typeof p === 'object' && p !== null) {
+          const obj = p as Record<string, unknown>;
+          if (typeof obj.lat === 'number' && typeof obj.lng === 'number') {
+            // Ensure timestamp is a Date object
+            const location = {
+              ...obj,
+              timestamp: obj.timestamp instanceof Date ? obj.timestamp : new Date(obj.timestamp as string | number)
+            } as LocationData;
+            console.log('✓ Location set:', location.lat, location.lng, 'Speed:', location.speed);
+            setLocation(location);
+            setLastUpdate(new Date(env.timestamp));
+          } else {
+            console.warn('⚠ Invalid location data:', obj);
+          }
+        }
+      } catch (err) {
+        console.error('❌ WS location handler error', err);
+      }
+    });
+
+    return () => {
+      unsub();
+    };
   }, []);
 
   // Fetch alerts data
@@ -42,7 +92,31 @@ const DashboardPage: React.FC = () => {
 
     fetchAlerts();
     const interval = setInterval(fetchAlerts, REFRESH_INTERVALS.alerts);
-    return () => clearInterval(interval);
+
+    // Subscribe to live alert events
+    const unsubAlert = ws.on('alert', (env) => {
+      try {
+        const p = env.payload;
+        if (typeof p === 'object' && p !== null) {
+          const obj = p as Record<string, unknown>;
+          if (typeof obj.id === 'string') {
+            // Ensure timestamp is a Date object
+            const alert = {
+              ...obj,
+              timestamp: obj.timestamp instanceof Date ? obj.timestamp : new Date(obj.timestamp as string | number)
+            } as SpeedAlert;
+            setAlerts((prev) => [alert, ...prev].slice(0, 100));
+          }
+        }
+      } catch (err) {
+        console.debug('WS alert handler error', err);
+      }
+    });
+
+    return () => {
+      clearInterval(interval);
+      unsubAlert();
+    };
   }, []);
 
   const handleAcknowledge = async (alertId: string) => {
@@ -79,9 +153,21 @@ const DashboardPage: React.FC = () => {
               </p>
             </div>
             <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-success/10 text-success text-sm">
+              <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-sm ${
+                (() => {
+                  if (isConnected && mobileConnected) return 'bg-success/10 text-success';
+                  if (isConnected) return 'bg-warning/10 text-warning';
+                  return 'bg-destructive/10 text-destructive';
+                })()
+              }`}>
                 <Wifi className="w-4 h-4" />
-                <span className="font-medium">Connected</span>
+                <span className="font-medium">
+                  {(() => {
+                    if (isConnected && mobileConnected) return 'Mobile Connected';
+                    if (isConnected) return 'Dashboard Connected';
+                    return 'Disconnected';
+                  })()}
+                </span>
               </div>
             </div>
           </div>
@@ -98,7 +184,12 @@ const DashboardPage: React.FC = () => {
                   value={location ? `${location.speed} km/h` : '--'}
                   subtitle="Real-time tracking"
                   icon={Activity}
-                  variant={location && location.speed > 120 ? 'destructive' : location && location.speed > 90 ? 'warning' : 'success'}
+                  variant={(() => {
+                    if (!location) return 'default';
+                    if (location.speed > 120) return 'destructive';
+                    if (location.speed > 90) return 'warning';
+                    return 'success';
+                  })()}
                 />
                 <StatsCard
                   title="Active Alerts"
