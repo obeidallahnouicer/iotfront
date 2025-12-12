@@ -59,14 +59,17 @@ export function connect() {
     try {
       let data: unknown;
       const raw = ev.data;
+      let isEncrypted = false;
       
-      // Try to decrypt if it looks like hex (no { character)
+      // 🔐 Try to decrypt if it looks like hex (no { character)
       if (typeof raw === 'string' && !raw.includes('{')) {
         try {
           const decrypted = await decryptFromHex(raw);
           data = JSON.parse(decrypted);
-        } catch {
-          // Not encrypted or failed to decrypt, try JSON
+          isEncrypted = true;
+          console.log('🔓 DECRYPTED:', typeof data === 'object' && data && 'type' in data ? (data as Envelope).type : 'unknown', `(${raw.length} bytes)`);
+        } catch (error_) {
+          console.warn('⚠️ Decryption failed, trying plain JSON:', error_ instanceof Error ? error_.message : String(error_));
           data = JSON.parse(raw);
         }
       } else {
@@ -76,7 +79,7 @@ export function connect() {
       
       // Expect envelope { type, timestamp, payload }
       if (typeof data === 'object' && data !== null && 'type' in data && 'timestamp' in data) {
-        console.log('📩 Received:', (data as Envelope).type, (data as Envelope).payload);
+        console.log(isEncrypted ? '🔐 Secure message:' : '📩 Received:', (data as Envelope).type, (data as Envelope).payload);
         emit(data as Envelope);
       }
     } catch (e) {

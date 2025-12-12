@@ -6,6 +6,7 @@ import AlertsTable from '@/components/AlertsTable';
 import SendDestinationForm from '@/components/SendDestinationForm';
 import SpeedLimitControl from '@/components/SpeedLimitControl';
 import StatsCard from '@/components/StatsCard';
+import SecurityStatus from '@/components/SecurityStatus';
 import { fetchSpeedAlerts, acknowledgeAlert } from '@/services/api';
 import { LocationData, SpeedAlert } from '@/services/mockData';
 import ws from '@/services/ws';
@@ -219,6 +220,11 @@ const DashboardPage: React.FC = () => {
                   <MapView location={location} />
                 </div>
                 <div className="space-y-6">
+                  <SecurityStatus 
+                    wsConnected={isConnected} 
+                    mobileConnected={mobileConnected}
+                    sshEnabled={false}
+                  />
                   <SendDestinationForm />
                   <SpeedLimitControl />
                 </div>
