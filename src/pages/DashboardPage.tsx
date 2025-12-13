@@ -11,6 +11,7 @@ import { fetchSpeedAlerts, acknowledgeAlert } from '@/services/api';
 import { LocationData, SpeedAlert } from '@/services/mockData';
 import ws from '@/services/ws';
 import { REFRESH_INTERVALS } from '@/utils/constants';
+import { toast } from '@/hooks/use-toast';
 
 const DashboardPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -107,6 +108,24 @@ const DashboardPage: React.FC = () => {
               timestamp: obj.timestamp instanceof Date ? obj.timestamp : new Date(obj.timestamp as string | number)
             } as SpeedAlert;
             setAlerts((prev) => [alert, ...prev].slice(0, 100));
+            
+            // Show toast notification for new alert
+            toast({
+              title: '⚠️ Speed Limit Exceeded!',
+              description: `Vehicle traveling at ${alert.speed.toFixed(0)} km/h (limit: ${alert.speedLimit} km/h)`,
+              variant: 'destructive',
+            });
+            
+            // Play alert sound if available
+            if (typeof Audio !== 'undefined') {
+              try {
+                const audio = new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJivrJBhNjVgodDbq2EcBj+a2/LDciUFLIHO8tiJNwgZaLvt559NEAxQp+PwtmMcBjiR1/LMeSwFJHfH8N2QQAoUXrTp66hVFApGn+DyvmwhBCl+zPLTgjMGHm7A7+OZUQ8NSKXh8Ll');
+                audio.volume = 0.3;
+                audio.play().catch(() => {}); // Ignore if autoplay is blocked
+              } catch {
+                console.debug('Audio playback not supported');
+              }
+            }
           }
         }
       } catch (err) {

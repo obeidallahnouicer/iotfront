@@ -68,7 +68,16 @@ export const updateSpeedLimit = async (limit: number): Promise<ApiResponse<void>
 };
 
 export const acknowledgeAlert = async (alertId: string): Promise<ApiResponse<void>> => {
-  // Not implemented on backend yet; implement when API supports acknowledging alerts
-  console.log('Acknowledging alert:', alertId);
-  return { success: true };
+  try {
+    const resp = await fetch(`${API_BASE_URL}/alerts/${alertId}/acknowledge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    console.log('✓ Alert acknowledged:', alertId);
+    return { success: true };
+  } catch (err) {
+    console.error('Failed to acknowledge alert:', err);
+    return { success: false, error: err instanceof Error ? err.message : 'Unknown error' };
+  }
 };
